@@ -1,4 +1,4 @@
-/* Salat PWA v3.4 — Coran / Hadiths / Invocations / Plus (web, iPhone) */
+/* Salat PWA v3.5 — Coran / Hadiths / Invocations / Plus (web, iPhone) */
 (function(){
 'use strict';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -113,9 +113,21 @@ function renderMushaf(p,highlightG){
       if(sn!==1&&sn!==9) html+=`<span class="mushaf-bismala" dir="rtl" lang="ar">${BISMALA}</span>`;
     }
     prevSurah=sn;
-    let txt=Q.ar[g-1];
-    if(sn===1&&v===1) txt=txt; // bismala = verset 1
-    html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc(txt)} <span class="medal">${arNum(v)}</span></span> `;
+    const txt=Q.ar[g-1];
+    if(sn===1){
+      // Règle de Dou : basmala SANS numéro, puis ١ الحمد لله ... ٦ صراط الذين أنعمت عليهم ٧ غير المغضوب عليهم ولا الضالين
+      if(v===1){
+        html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc(txt)}</span> `;
+      }else if(v===7){
+        const parts=txt.split(' غَيْرِ');
+        html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc(parts[0])} <span class="medal">${arNum(6)}</span></span> `;
+        html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc('غَيْرِ'+(parts[1]||''))} <span class="medal">${arNum(7)}</span></span> `;
+      }else{
+        html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc(txt)} <span class="medal">${arNum(v-1)}</span></span> `;
+      }
+    }else{
+      html+=`<span class="mv${g===highlightG?' playing':''}" data-g="${g}">${esc(txt)} <span class="medal">${arNum(v)}</span></span> `;
+    }
   }
   html+=`</div><div class="mushaf-band"></div><div class="mushaf-pagenum">${arNum(mushafPage)}</div></div>`;
   $('#mushafPage').innerHTML=html;
@@ -126,19 +138,33 @@ function renderVerses(n){
   const s=Q.surahs[n-1], start=Q.starts[n-1];
   let html='';
   if(n!==1&&n!==9) html+=`<p class="bismala" dir="rtl" lang="ar">${BISMALA}</p>`;
-  for(let v=1;v<=s[5];v++){
-    const g=start+v;
-    html+=`<div class="verse${g===playingG?' playing':''}" data-g="${g}">
-      <div class="verse-head"><span class="vnum">${n}:${v}</span><button class="vplay" data-g="${g}" aria-label="Écouter">▶</button></div>
-      <p class="var" dir="rtl" lang="ar">${esc(Q.ar[g-1])} <span class="medal">${arNum(v)}</span></p>
-      <p class="vfr">${esc(Q.fr[g-1])}</p></div>`;
+  const row=(g,num,ar,fr)=>`<div class="verse${g===playingG?' playing':''}" data-g="${g}">
+      <div class="verse-head"><span class="vnum">${num}</span><button class="vplay" data-g="${g}" aria-label="Écouter">▶</button></div>
+      <p class="var" dir="rtl" lang="ar">${esc(ar)}${num.startsWith('1:')?' <span class="medal">'+arNum(+num.slice(2))+'</span>':''}</p>
+      <p class="vfr">${esc(fr)}</p></div>`;
+  if(n===1){
+    // Basmala sans numéro, puis versets 1 à 7 selon la numérotation demandée par Dou
+    html+=row(1,'Basmala',Q.ar[0],Q.fr[0]);
+    for(let v=2;v<=6;v++) html+=row(v,'1:'+(v-1),Q.ar[v-1],Q.fr[v-1]);
+    const arParts=Q.ar[6].split(' غَيْرِ');
+    const frParts=Q.fr[6].split(', non pas');
+    html+=row(7,'1:6',arParts[0],frParts[0]+',');
+    html+=row(7,'1:7','غَيْرِ'+(arParts[1]||''),'Non pas'+(frParts[1]||''));
+  }else{
+    for(let v=1;v<=s[5];v++){
+      const g=start+v;
+      html+=`<div class="verse${g===playingG?' playing':''}" data-g="${g}">
+        <div class="verse-head"><span class="vnum">${n}:${v}</span><button class="vplay" data-g="${g}" aria-label="Écouter">▶</button></div>
+        <p class="var" dir="rtl" lang="ar">${esc(Q.ar[g-1])} <span class="medal">${arNum(v)}</span></p>
+        <p class="vfr">${esc(Q.fr[g-1])}</p></div>`;
+    }
   }
   $('#versesList').innerHTML=html;
   $$('#versesList .vplay').forEach(b=>b.onclick=()=>playAyah(+b.dataset.g));
 }
 function highlight(g){
   $$('.mv.playing,.verse.playing').forEach(e=>e.classList.remove('playing'));
-  const el=document.querySelector(`[data-g="${g}"]`); if(el){ el.classList.add('playing'); }
+  $$(`[data-g="${g}"]`).forEach(el=>el.classList.add('playing'));
 }
 function playAyah(g){
   if(!Q) return;
@@ -161,7 +187,11 @@ function playAyah(g){
 function updatePlayer(){
   const bar=$('#playerBar'); if(!bar) return;
   bar.classList.toggle('hidden',!playingG);
-  if(playingG&&Q) $('#playerLabel').textContent=Q.surahs[surahOf(playingG)-1][2]+' · verset '+verseInSurah(playingG)+' — '+reciter().name;
+  if(playingG&&Q){
+    const sn=surahOf(playingG), v=verseInSurah(playingG);
+    const lbl=sn===1?(v===1?'Basmala':v===7?'versets 6-7':'verset '+(v-1)):'verset '+v;
+    $('#playerLabel').textContent=Q.surahs[sn-1][2]+' · '+lbl+' — '+reciter().name;
+  }
   $('#playerToggle').textContent=playing?'⏸':'▶';
 }
 audio.addEventListener('ended',()=>{
