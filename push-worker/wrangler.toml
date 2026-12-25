@@ -1,0 +1,14 @@
+name = "salat-push"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[kv_namespaces]]
+binding = "SUBS"
+id = "31f4d1e45b214242a5ef6f82df17d6b3"
+
+[vars]
+VAPID_PUBLIC_KEY = "BOpOXFzzYMDMWdocino8t5jZqFZtOVj6XC55sXOnGc3fgligoQ2ztBiVyopj_znJYs6mdgsBqzxOE31BC1SHG_s"
+VAPID_SUBJECT = "mailto:services.shopes@gmail.com"
